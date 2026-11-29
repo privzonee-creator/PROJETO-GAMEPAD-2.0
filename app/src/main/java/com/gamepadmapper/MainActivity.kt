@@ -2,15 +2,14 @@ package com.gamepadmapper
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.content.pm.ResolveInfo
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -24,16 +23,6 @@ class MainActivity : Activity() {
     private lateinit var tabConfig: TextView
     private lateinit var controllerStatus: TextView
     private lateinit var gameList: LinearLayout
-
-    private val SYSTEM_BLACKLIST = setOf(
-        "com.android", "com.google.android.googlequicksearchbox",
-        "com.samsung", "com.sec", "com.qualcomm", "com.mediatek",
-        "com.miui", "com.huawei", "com.lge", "com.sonyericsson",
-        "com.htc", "com.motorola", "com.oneplus", "com.oppo",
-        "com.vivo", "com.zte", "com.transsion", "com.infinix",
-        "com.tecno", "android", "com.google.android.apps",
-        "com.google.android.gms", "com.google.android.gsf"
-    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -90,22 +79,19 @@ class MainActivity : Activity() {
             store.packages().sumOf { store.load(it)?.size ?: 0 }.toString()
     }
 
-    private fun isGame(info: ResolveInfo, pm: PackageManager): Boolean {
-        val pkg = info.activityInfo.packageName
-        if (pkg == packageName) return false
-        if (SYSTEM_BLACKLIST.any { pkg.startsWith(it) }) return false
-        val appInfo = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return false
-        val isSystem = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
-        val isUpdated = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-        if (isSystem && !isUpdated) return false
-        return true
-    }
-
     private fun loadGames() {
         val pm = packageManager
-        val intent = Intent(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
-        val apps = pm.queryIntentActivities(intent, PackageManager.GET_META_DATA)
-            .filter { isGame(it, pm) }
+
+        // Pega todos os apps instalados pelo usuário (não sistema)
+        val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+            .filter { app ->
+                val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                val isUpdatedSystem = (app.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                val hasLauncher = pm.getLaunchIntentForPackage(app.packageName) != null
+                val notSelf = app.packageName != packageName
+                // Mostra: apps do usuário OU apps de sistema atualizados, desde que tenham ícone no launcher
+                (!isSystem || isUpdatedSystem) && hasLauncher && notSelf
+            }
             .sortedBy { it.loadLabel(pm).toString().lowercase() }
 
         gameList.removeAllViews()
@@ -120,66 +106,65 @@ class MainActivity : Activity() {
             return
         }
 
-        apps.forEach { info ->
-            val pkg   = info.activityInfo.packageName
-            val label = info.loadLabel(pm).toString()
+        val d = resources.displayMetrics.density
 
-            // Row
+        apps.forEach { app ->
+            val pkg   = app.packageName
+            val label = app.loadLabel(pm).toString()
+
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(0, 16, 0, 16)
-                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, (16 * d).toInt(), 0, (16 * d).toInt())
+                gravity = Gravity.CENTER_VERTICAL
             }
 
-            // Ícone
             val icon = ImageView(this).apply {
-                setImageDrawable(info.loadIcon(pm))
-                layoutParams = LinearLayout.LayoutParams(80, 80).apply { marginEnd = 20 }
+                setImageDrawable(app.loadIcon(pm))
+                layoutParams = LinearLayout.LayoutParams(
+                    (52 * d).toInt(), (52 * d).toInt()
+                ).apply { marginEnd = (16 * d).toInt() }
             }
 
-            // Coluna central
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
+
             col.addView(TextView(this).apply {
                 text = label; textSize = 15f
                 setTextColor(getColor(R.color.white))
             })
             col.addView(TextView(this).apply {
-                text = pkg; textSize = 11f
+                text = pkg; textSize = 10f
                 setTextColor(getColor(R.color.gray))
             })
 
-            // Botões lado a lado
             val btnRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(0, 8, 0, 0)
+                setPadding(0, (8 * d).toInt(), 0, 0)
+                gravity = Gravity.CENTER_VERTICAL
             }
 
-            // ABRIR JOGO
-            val btnOpen = TextView(this).apply {
+            btnRow.addView(TextView(this).apply {
                 text = "▶ ABRIR"
                 textSize = 12f
                 setTextColor(getColor(R.color.white))
                 background = android.graphics.drawable.GradientDrawable().apply {
                     setColor(getColor(R.color.card))
-                    cornerRadius = 8 * resources.displayMetrics.density
-                    setStroke(1, getColor(R.color.orange))
+                    cornerRadius = 8 * d
+                    setStroke((1 * d).toInt(), getColor(R.color.orange))
                 }
-                setPadding(16, 8, 16, 8)
+                setPadding((14 * d).toInt(), (6 * d).toInt(), (14 * d).toInt(), (6 * d).toInt())
                 setOnClickListener {
-                    val launchIntent = pm.getLaunchIntentForPackage(pkg)
-                    if (launchIntent != null) startActivity(launchIntent)
+                    pm.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
                 }
-            }
+            })
 
-            // MAPEAR
-            val btnMap = TextView(this).apply {
+            val mapBtn = TextView(this).apply {
                 text = if (store.load(pkg) != null) "✔ MAPEADO" else "MAPEAR"
                 textSize = 12f
                 setTextColor(getColor(R.color.orange))
-                setPadding(20, 8, 0, 8)
+                setPadding((16 * d).toInt(), (6 * d).toInt(), 0, (6 * d).toInt())
                 setOnClickListener {
                     if (store.load(pkg) == null) {
                         store.save(pkg, defaultLayout(this@MainActivity))
@@ -187,24 +172,19 @@ class MainActivity : Activity() {
                     }
                 }
             }
-
-            btnRow.addView(btnOpen)
-            btnRow.addView(btnMap)
+            btnRow.addView(mapBtn)
             col.addView(btnRow)
 
             row.addView(icon)
             row.addView(col)
 
-            // Divisor
-            val divider = View(this).apply {
+            gameList.addView(row)
+            gameList.addView(View(this).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, 1
                 )
                 setBackgroundColor(getColor(R.color.divider))
-            }
-
-            gameList.addView(row)
-            gameList.addView(divider)
+            })
         }
     }
 }
