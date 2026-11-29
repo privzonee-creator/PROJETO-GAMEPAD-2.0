@@ -5,13 +5,12 @@
     android:orientation="vertical"
     android:background="@color/black">
 
-    <!-- CONTEÚDO -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <!-- HOME -->
+        <!-- INÍCIO -->
         <ScrollView
             android:id="@+id/pageHome"
             android:layout_width="match_parent"
@@ -23,91 +22,56 @@
                 android:orientation="vertical"
                 android:padding="24dp">
 
-                <!-- Header -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginBottom="8dp">
-
-                    <TextView
-                        android:layout_width="64dp"
-                        android:layout_height="64dp"
-                        android:text="🎮"
-                        android:textSize="36sp"
-                        android:gravity="center"
-                        android:layout_marginEnd="16dp" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="NS GAMEPAD"
-                            android:textSize="26sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/white" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="BEM-VINDO DE VOLTA"
-                            android:textSize="11sp"
-                            android:textColor="@color/gray"
-                            android:letterSpacing="0.1" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- Controle status -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="CONTROLE"
+                    android:layout_marginTop="16dp"
+                    android:text="NS GAMEPAD"
+                    android:textSize="26sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/white" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="BEM-VINDO DE VOLTA"
                     android:textSize="11sp"
                     android:textColor="@color/gray"
-                    android:letterSpacing="0.1"
-                    android:layout_marginTop="16dp"
-                    android:layout_marginBottom="8dp" />
+                    android:letterSpacing="0.1" />
+
+                <TextView
+                    style="@style/SectionLabel"
+                    android:text="CONTROLE" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_card"
-                    android:padding="20dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <View
-                        android:layout_width="12dp"
-                        android:layout_height="12dp"
-                        android:background="@drawable/dot_indicator"
-                        android:layout_marginEnd="12dp" />
+                    android:orientation="vertical"
+                    android:padding="20dp">
 
                     <TextView
                         android:id="@+id/controllerStatus"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="● AGUARDANDO CONEXÃO..."
-                        android:textSize="14sp"
+                        android:text="● NENHUM CONTROLE"
+                        android:textSize="15sp"
                         android:textStyle="bold"
+                        android:textColor="@color/gray" />
+
+                    <TextView
+                        android:id="@+id/controllerName"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Ligue o Bluetooth e pareie o controle"
+                        android:textSize="12sp"
                         android:textColor="@color/gray" />
                 </LinearLayout>
 
-                <!-- Atalhos -->
                 <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="ATALHOS"
-                    android:textSize="11sp"
-                    android:textColor="@color/gray"
-                    android:letterSpacing="0.1"
-                    android:layout_marginTop="24dp"
-                    android:layout_marginBottom="8dp" />
+                    style="@style/SectionLabel"
+                    android:text="ATALHOS" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -120,9 +84,8 @@
                         android:layout_height="90dp"
                         android:layout_weight="1"
                         android:layout_marginEnd="8dp"
-                        android:background="@drawable/bg_card_orange"
-                        android:orientation="vertical"
                         android:gravity="center"
+                        android:orientation="vertical"
                         android:padding="12dp">
 
                         <TextView
@@ -131,16 +94,14 @@
                             android:text="MEUS JOGOS"
                             android:textSize="13sp"
                             android:textStyle="bold"
-                            android:textColor="@color/black"
-                            android:gravity="center" />
+                            android:textColor="@color/black" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="MAPEAR BOTÕES"
                             android:textSize="11sp"
-                            android:textColor="@color/black"
-                            android:gravity="center" />
+                            android:textColor="@color/black" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -150,8 +111,8 @@
                         android:layout_weight="1"
                         android:layout_marginStart="8dp"
                         android:background="@drawable/bg_card"
-                        android:orientation="vertical"
                         android:gravity="center"
+                        android:orientation="vertical"
                         android:padding="12dp">
 
                         <TextView
@@ -160,29 +121,20 @@
                             android:text="CONFIGURAÇÕES"
                             android:textSize="13sp"
                             android:textStyle="bold"
-                            android:textColor="@color/white"
-                            android:gravity="center" />
+                            android:textColor="@color/white" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="SOM, VIBRAÇÃO, NUVEM"
+                            android:text="TEMA, VIBRAÇÃO, CONTA"
                             android:textSize="11sp"
-                            android:textColor="@color/gray"
-                            android:gravity="center" />
+                            android:textColor="@color/gray" />
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Estatísticas -->
                 <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="ESTATÍSTICAS"
-                    android:textSize="11sp"
-                    android:textColor="@color/gray"
-                    android:letterSpacing="0.1"
-                    android:layout_marginTop="24dp"
-                    android:layout_marginBottom="8dp" />
+                    style="@style/SectionLabel"
+                    android:text="ESTATÍSTICAS" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -190,83 +142,40 @@
                     android:orientation="horizontal">
 
                     <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="80dp"
-                        android:layout_weight="1"
-                        android:layout_marginEnd="6dp"
-                        android:background="@drawable/bg_card"
-                        android:orientation="vertical"
-                        android:gravity="center">
-
+                        style="@style/StatCard"
+                        android:layout_marginEnd="6dp">
                         <TextView
                             android:id="@+id/statSessions"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textSize="24sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/orange" />
-
+                            style="@style/StatNumber"
+                            android:text="0" />
                         <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="SESSÕES"
-                            android:textSize="10sp"
-                            android:textColor="@color/gray" />
+                            style="@style/StatLabel"
+                            android:text="SESSÕES" />
                     </LinearLayout>
 
                     <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="80dp"
-                        android:layout_weight="1"
+                        style="@style/StatCard"
                         android:layout_marginStart="6dp"
-                        android:layout_marginEnd="6dp"
-                        android:background="@drawable/bg_card"
-                        android:orientation="vertical"
-                        android:gravity="center">
-
+                        android:layout_marginEnd="6dp">
                         <TextView
                             android:id="@+id/statGames"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textSize="24sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/orange" />
-
+                            style="@style/StatNumber"
+                            android:text="0" />
                         <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="JOGOS"
-                            android:textSize="10sp"
-                            android:textColor="@color/gray" />
+                            style="@style/StatLabel"
+                            android:text="JOGOS" />
                     </LinearLayout>
 
                     <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="80dp"
-                        android:layout_weight="1"
-                        android:layout_marginStart="6dp"
-                        android:background="@drawable/bg_card"
-                        android:orientation="vertical"
-                        android:gravity="center">
-
+                        style="@style/StatCard"
+                        android:layout_marginStart="6dp">
                         <TextView
                             android:id="@+id/statButtons"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textSize="24sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/orange" />
-
+                            style="@style/StatNumber"
+                            android:text="0" />
                         <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="BOTÕES MAPEADOS"
-                            android:textSize="10sp"
-                            android:textColor="@color/gray"
-                            android:gravity="center" />
+                            style="@style/StatLabel"
+                            android:text="BOTÕES MAPEADOS" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -289,22 +198,22 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="16dp"
                     android:text="MEUS JOGOS"
                     android:textSize="20sp"
                     android:textStyle="bold"
-                    android:textColor="@color/white"
-                    android:layout_marginBottom="16dp" />
+                    android:textColor="@color/white" />
 
                 <LinearLayout
                     android:id="@+id/gameList"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
-
             </LinearLayout>
         </ScrollView>
 
-        <!-- CONFIG -->
+        <!-- CONFIGURAÇÕES -->
         <ScrollView
             android:id="@+id/pageConfig"
             android:layout_width="match_parent"
@@ -320,45 +229,228 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
                     android:text="CONFIGURAÇÕES"
-                    android:textSize="20sp"
+                    android:textSize="22sp"
                     android:textStyle="bold"
-                    android:textColor="@color/white"
-                    android:layout_marginBottom="24dp" />
+                    android:textColor="@color/white" />
 
+                <!-- CONTA -->
                 <TextView
-                    android:layout_width="wrap_content"
+                    style="@style/SectionLabel"
+                    android:text="CONTA" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="ACESSIBILIDADE"
-                    android:textSize="11sp"
-                    android:textColor="@color/gray"
-                    android:letterSpacing="0.1"
-                    android:layout_marginBottom="8dp" />
+                    android:background="@drawable/bg_card"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:id="@+id/avatar"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:gravity="center"
+                        android:text="👤"
+                        android:textSize="24sp" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:layout_marginStart="12dp">
+
+                        <TextView
+                            android:id="@+id/accountName"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Visitante"
+                            android:textSize="16sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/white" />
+
+                        <TextView
+                            android:id="@+id/accountSub"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Faça login para salvar na nuvem"
+                            android:textSize="11sp"
+                            android:textColor="@color/gray" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/btnLogin"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:paddingTop="10dp"
+                        android:paddingBottom="10dp"
+                        android:text="LOGIN GOOGLE"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/black" />
+                </LinearLayout>
+
+                <!-- APARÊNCIA -->
+                <TextView
+                    style="@style/SectionLabel"
+                    android:text="APARÊNCIA" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Cor do tema"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/white" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Cor principal do app"
+                        android:textSize="11sp"
+                        android:textColor="@color/gray" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:orientation="horizontal">
+
+                        <View android:id="@+id/themeOrange"
+                            android:layout_width="36dp" android:layout_height="36dp"
+                            android:layout_marginEnd="14dp" />
+                        <View android:id="@+id/themeBlue"
+                            android:layout_width="36dp" android:layout_height="36dp"
+                            android:layout_marginEnd="14dp" />
+                        <View android:id="@+id/themePurple"
+                            android:layout_width="36dp" android:layout_height="36dp"
+                            android:layout_marginEnd="14dp" />
+                        <View android:id="@+id/themeRed"
+                            android:layout_width="36dp" android:layout_height="36dp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- PREFERÊNCIAS -->
+                <TextView
+                    style="@style/SectionLabel"
+                    android:text="PREFERÊNCIAS" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="16dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Vibração"
+                            android:textSize="15sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/white" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Vibra ao tocar um botão do overlay"
+                            android:textSize="11sp"
+                            android:textColor="@color/gray" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/switchVibration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <!-- ACESSIBILIDADE -->
+                <TextView
+                    style="@style/SectionLabel"
+                    android:text="ACESSIBILIDADE" />
 
                 <LinearLayout
                     android:id="@+id/btnAccessibility"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_card"
-                    android:padding="20dp"
-                    android:orientation="vertical">
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Ativar serviço de acessibilidade"
+                        android:text="Serviço de acessibilidade"
                         android:textSize="15sp"
                         android:textStyle="bold"
-                        android:textColor="@color/orange" />
+                        android:textColor="@color/white" />
+
+                    <TextView
+                        android:id="@+id/accessStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Desativado — toque para ativar"
+                        android:textSize="12sp"
+                        android:textColor="@color/gray" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Necessário para o overlay funcionar"
-                        android:textSize="12sp"
-                        android:textColor="@color/gray"
-                        android:layout_marginTop="4dp" />
+                        android:layout_marginTop="4dp"
+                        android:text="Necessário para o overlay e os toques"
+                        android:textSize="11sp"
+                        android:textColor="@color/gray" />
                 </LinearLayout>
+
+                <!-- O QUE O CONTROLE PRECISA TER -->
+                <TextView
+                    style="@style/SectionLabel"
+                    android:text="O QUE O CONTROLE PRECISA TER" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:lineSpacingExtra="4dp"
+                        android:text="• Bluetooth pareado (Xbox, PS, 8BitDo ou genérico)&#10;• Botões A B X Y e D-pad&#10;• Gatilhos L1 L2 R1 R2&#10;• Analógicos L3 R3&#10;• Start e Select&#10;• Android 12 ou superior"
+                        android:textSize="13sp"
+                        android:textColor="@color/white" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="24dp"
+                    android:text="NS GamePad v1.1.0"
+                    android:textSize="10sp"
+                    android:textColor="@color/gray" />
 
             </LinearLayout>
         </ScrollView>
@@ -377,10 +469,10 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:gravity="center"
             android:text="INÍCIO"
             android:textSize="12sp"
             android:textStyle="bold"
-            android:gravity="center"
             android:textColor="@color/orange" />
 
         <TextView
@@ -388,10 +480,10 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:gravity="center"
             android:text="JOGOS"
             android:textSize="12sp"
             android:textStyle="bold"
-            android:gravity="center"
             android:textColor="@color/gray" />
 
         <TextView
@@ -399,12 +491,11 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:gravity="center"
             android:text="CONFIG"
             android:textSize="12sp"
             android:textStyle="bold"
-            android:gravity="center"
             android:textColor="@color/gray" />
-
     </LinearLayout>
 
 </LinearLayout>
