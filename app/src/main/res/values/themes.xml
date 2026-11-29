@@ -2,9 +2,9 @@
 <resources>
     <style name="Theme.GamePadMapper" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/black</item>
-        <item name="android:textColorPrimary">@color/orange</item>
+        <item name="android:textColorPrimary">@color/white</item>
         <item name="android:colorAccent">@color/orange</item>
         <item name="android:statusBarColor">@color/black</item>
-        <item name="android:navigationBarColor">@color/black</item>
+        <item name="android:navigationBarColor">@color/card</item>
     </style>
 </resources>
