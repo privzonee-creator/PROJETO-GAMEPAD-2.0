@@ -377,7 +377,14 @@ class OverlayController(private val service: MapperAccessibilityService) {
 
     // ── TOQUE / HOLD ──────────────────────────────────────────────────────
 
+    private fun vibrateTap() {
+        if (!AppPrefs.vibration(service)) return
+        service.getSystemService(android.os.Vibrator::class.java)
+            ?.vibrate(android.os.VibrationEffect.createOneShot(20, 120))
+    }
+
     private fun pressGame(btn: Btn) {
+        vibrateTap()
         setTouchable(btn, false)
         main.postDelayed({
             val cx = btn.lp.x + btnSize/2f; val cy = btn.lp.y + btnSize/2f
@@ -386,6 +393,7 @@ class OverlayController(private val service: MapperAccessibilityService) {
     }
 
     private fun startHold(btn: Btn) {
+        vibrateTap()
         btn.holding = true; btn.lastWasFinal = false; btn.lastStroke = null
         setTouchable(btn, false)
         main.postDelayed({ holdStep(btn) }, 40L)
