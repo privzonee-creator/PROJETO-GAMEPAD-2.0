@@ -24,8 +24,16 @@ class MainActivity : Activity() {
     private lateinit var tabConfig: TextView
     private lateinit var controllerStatus: TextView
     private lateinit var gameList: LinearLayout
-    private var sessions = 0
-    private var gamesCount = 0
+
+    private val SYSTEM_BLACKLIST = setOf(
+        "com.android", "com.google.android.googlequicksearchbox",
+        "com.samsung", "com.sec", "com.qualcomm", "com.mediatek",
+        "com.miui", "com.huawei", "com.lge", "com.sonyericsson",
+        "com.htc", "com.motorola", "com.oneplus", "com.oppo",
+        "com.vivo", "com.zte", "com.transsion", "com.infinix",
+        "com.tecno", "android", "com.google.android.apps",
+        "com.google.android.gms", "com.google.android.gsf"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,16 +49,11 @@ class MainActivity : Activity() {
         controllerStatus = findViewById(R.id.controllerStatus)
         gameList   = findViewById(R.id.gameList)
 
-        // Tabs
         tabHome.setOnClickListener { showPage(0) }
         tabGames.setOnClickListener { showPage(1) }
         tabConfig.setOnClickListener { showPage(2) }
-
-        // Botões home
         findViewById<View>(R.id.btnMyGames).setOnClickListener { showPage(1) }
         findViewById<View>(R.id.btnSettings).setOnClickListener { showPage(2) }
-
-        // Config
         findViewById<View>(R.id.btnAccessibility).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
@@ -65,9 +68,9 @@ class MainActivity : Activity() {
     }
 
     private fun showPage(index: Int) {
-        pageHome.visibility  = if (index == 0) View.VISIBLE else View.GONE
-        pageGames.visibility = if (index == 1) View.VISIBLE else View.GONE
-        pageConfig.visibility= if (index == 2) View.VISIBLE else View.GONE
+        pageHome.visibility   = if (index == 0) View.VISIBLE else View.GONE
+        pageGames.visibility  = if (index == 1) View.VISIBLE else View.GONE
+        pageConfig.visibility = if (index == 2) View.VISIBLE else View.GONE
         val ORANGE = getColor(R.color.orange)
         val GRAY   = getColor(R.color.gray)
         tabHome.setTextColor(if (index == 0) ORANGE else GRAY)
@@ -81,59 +84,102 @@ class MainActivity : Activity() {
         controllerStatus.setTextColor(
             if (active) getColor(R.color.orange) else getColor(R.color.gray)
         )
-        sessions = store.packages().size
-        gamesCount = store.packages().size
-        findViewById<TextView>(R.id.statSessions).text = sessions.toString()
-        findViewById<TextView>(R.id.statGames).text = gamesCount.toString()
-        findViewById<TextView>(R.id.statButtons).text =
+        findViewById<TextView>(R.id.statSessions).text = store.packages().size.toString()
+        findViewById<TextView>(R.id.statGames).text    = store.packages().size.toString()
+        findViewById<TextView>(R.id.statButtons).text  =
             store.packages().sumOf { store.load(it)?.size ?: 0 }.toString()
+    }
+
+    private fun isGame(info: ResolveInfo, pm: PackageManager): Boolean {
+        val pkg = info.activityInfo.packageName
+        if (pkg == packageName) return false
+        if (SYSTEM_BLACKLIST.any { pkg.startsWith(it) }) return false
+        val appInfo = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return false
+        val isSystem = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+        val isUpdated = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        if (isSystem && !isUpdated) return false
+        return true
     }
 
     private fun loadGames() {
         val pm = packageManager
-        val intent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-        }
-        val apps: List<ResolveInfo> = pm.queryIntentActivities(intent, PackageManager.GET_META_DATA)
-            .sortedBy { it.loadLabel(pm).toString() }
+        val intent = Intent(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+        val apps = pm.queryIntentActivities(intent, PackageManager.GET_META_DATA)
+            .filter { isGame(it, pm) }
+            .sortedBy { it.loadLabel(pm).toString().lowercase() }
 
         gameList.removeAllViews()
+
+        if (apps.isEmpty()) {
+            gameList.addView(TextView(this).apply {
+                text = "Nenhum app encontrado"
+                textSize = 14f
+                setTextColor(getColor(R.color.gray))
+                setPadding(0, 32, 0, 0)
+            })
+            return
+        }
+
         apps.forEach { info ->
-            val pkg = info.activityInfo.packageName
+            val pkg   = info.activityInfo.packageName
             val label = info.loadLabel(pm).toString()
 
+            // Row
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(0, 20, 0, 20)
+                setPadding(0, 16, 0, 16)
+                gravity = android.view.Gravity.CENTER_VERTICAL
             }
 
+            // Ícone
             val icon = ImageView(this).apply {
                 setImageDrawable(info.loadIcon(pm))
-                layoutParams = LinearLayout.LayoutParams(96, 96).apply { marginEnd = 24 }
+                layoutParams = LinearLayout.LayoutParams(80, 80).apply { marginEnd = 20 }
             }
 
+            // Coluna central
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
-
-            val name = TextView(this).apply {
-                text = label
-                textSize = 15f
+            col.addView(TextView(this).apply {
+                text = label; textSize = 15f
                 setTextColor(getColor(R.color.white))
-            }
-
-            val pkgTv = TextView(this).apply {
-                text = pkg
-                textSize = 11f
+            })
+            col.addView(TextView(this).apply {
+                text = pkg; textSize = 11f
                 setTextColor(getColor(R.color.gray))
+            })
+
+            // Botões lado a lado
+            val btnRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, 8, 0, 0)
             }
 
-            val btn = TextView(this).apply {
+            // ABRIR JOGO
+            val btnOpen = TextView(this).apply {
+                text = "▶ ABRIR"
+                textSize = 12f
+                setTextColor(getColor(R.color.white))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(getColor(R.color.card))
+                    cornerRadius = 8 * resources.displayMetrics.density
+                    setStroke(1, getColor(R.color.orange))
+                }
+                setPadding(16, 8, 16, 8)
+                setOnClickListener {
+                    val launchIntent = pm.getLaunchIntentForPackage(pkg)
+                    if (launchIntent != null) startActivity(launchIntent)
+                }
+            }
+
+            // MAPEAR
+            val btnMap = TextView(this).apply {
                 text = if (store.load(pkg) != null) "✔ MAPEADO" else "MAPEAR"
                 textSize = 12f
                 setTextColor(getColor(R.color.orange))
-                setPadding(0, 8, 0, 0)
+                setPadding(20, 8, 0, 8)
                 setOnClickListener {
                     if (store.load(pkg) == null) {
                         store.save(pkg, defaultLayout(this@MainActivity))
@@ -142,16 +188,18 @@ class MainActivity : Activity() {
                 }
             }
 
-            col.addView(name)
-            col.addView(pkgTv)
-            col.addView(btn)
+            btnRow.addView(btnOpen)
+            btnRow.addView(btnMap)
+            col.addView(btnRow)
+
             row.addView(icon)
             row.addView(col)
 
+            // Divisor
             val divider = View(this).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, 1
-                ).apply { topMargin = 2 }
+                )
                 setBackgroundColor(getColor(R.color.divider))
             }
 
