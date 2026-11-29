@@ -10,214 +10,388 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.abs
 
 class OverlayController(private val service: MapperAccessibilityService) {
 
-    private class Btn(
+    private inner class Btn(
         val label: String,
-        val game: Boolean,
         val view: View,
         val lp: WindowManager.LayoutParams
     ) {
-        var pending: Runnable? = null          // detecta o início do "segurar"
-        var holding = false                    // dedo ainda pressionado (modo contínuo)
-        var inFlight = false                   // segmento de gesto em andamento
-        var lastWasFinal = false               // último segmento já encerrou o gesto
+        var pending: Runnable? = null
+        var holding = false
+        var inFlight = false
+        var lastWasFinal = false
         var lastStroke: GestureDescription.StrokeDescription? = null
     }
 
     private val wm = service.getSystemService(WindowManager::class.java)
     private val store = ProfileStore(service)
     private val main = Handler(Looper.getMainLooper())
-    private val density = service.resources.displayMetrics.density
-    private val size = (52 * density).toInt()
-    private val slop = 8 * density
+    private val d = service.resources.displayMetrics.density
+    private val btnSize = (52 * d).toInt()
+    private val slop = 8 * d
+
     private val btns = mutableListOf<Btn>()
+    private var modMenuView: View? = null
+    private var fabView: View? = null
+    private var fabLp: WindowManager.LayoutParams? = null
     private var activePkg: String? = null
+    private var isSaved = false
+    private var mappingMode = false
+
+    // ── FAB (botão flutuante laranja) ────────────────────────────────────
+
+    private fun showFab() {
+        if (fabView != null) return
+        val size = (56 * d).toInt()
+        val fab = TextView(service).apply {
+            text = "🎮"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(ORANGE)
+            }
+        }
+        val lp = WindowManager.LayoutParams(
+            size, size,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = (16 * d).toInt()
+            y = (120 * d).toInt()
+        }
+
+        var dX = 0f; var dY = 0f; var moved = false
+        fab.setOnTouchListener { _, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> { dX = e.rawX - lp.x; dY = e.rawY - lp.y; moved = false; true }
+                MotionEvent.ACTION_MOVE -> {
+                    val nx = (e.rawX - dX).toInt(); val ny = (e.rawY - dY).toInt()
+                    if (moved || abs(nx - lp.x) > slop || abs(ny - lp.y) > slop) {
+                        moved = true; lp.x = nx; lp.y = ny
+                        runCatching { wm.updateViewLayout(fab, lp) }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) {
+                        if (modMenuView != null) hideModMenu() else showModMenu()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+
+        wm.addView(fab, lp)
+        fabView = fab; fabLp = lp
+    }
+
+    private fun hideFab() {
+        fabView?.let { runCatching { wm.removeView(it) } }
+        fabView = null; fabLp = null
+    }
+
+    // ── LIFECYCLE ────────────────────────────────────────────────────────
 
     fun onForegroundChanged(pkg: String) {
         if (pkg == activePkg) return
         activePkg = pkg
-        hide()
-        val saved = store.load(pkg) ?: return
-        show(saved)
+        hideModMenu()
+        btns.forEach { it.pending?.let { r -> main.removeCallbacks(r) }; runCatching { wm.removeView(it.view) } }
+        btns.clear()
+        isSaved = false
+
+        // Mostra FAB em qualquer app
+        showFab()
+
+        val saved = store.load(pkg)
+        if (saved != null) {
+            isSaved = true
+            show(saved, invisible = true)
+        }
     }
 
-    fun show(layout: List<ButtonPos>) {
-        hide()
-        layout.forEach { addWindow(it.label, true, it.x, it.y) { b -> pressGame(b) } }
-        val screenW = wm.currentWindowMetrics.bounds.width()
-        val margin = (12 * density).toInt()
-        addWindow(SAVE_LABEL, false, screenW - size - margin, margin) { save() }
+    fun onStartPressed() {
+        if (activePkg == null) return
+        if (modMenuView != null) hideModMenu() else showModMenu()
     }
 
     fun hide() {
-        btns.forEach {
-            it.pending?.let { r -> main.removeCallbacks(r) }
-            runCatching { wm.removeView(it.view) }
-        }
-        btns.clear()
+        hideModMenu(); hideFab()
+        btns.forEach { it.pending?.let { r -> main.removeCallbacks(r) }; runCatching { wm.removeView(it.view) } }
+        btns.clear(); activePkg = null; isSaved = false
     }
 
-    private fun addWindow(label: String, game: Boolean, px: Int, py: Int, onTap: (Btn) -> Unit) {
-        val view = TextView(service).apply {
-            text = label
-            gravity = Gravity.CENTER
-            textSize = if (game) 13f else 18f
-            setTextColor(ORANGE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(BLACK)
-                setStroke((2 * density).toInt(), ORANGE)
-            }
-            minimumWidth = size
-            minimumHeight = size
+    private fun show(layout: List<ButtonPos>, invisible: Boolean = false) {
+        btns.forEach { runCatching { wm.removeView(it.view) } }
+        btns.clear()
+        layout.forEach { bp -> addBtn(bp.label, bp.x, bp.y, invisible) }
+    }
+
+    private fun setBtnsVisible(visible: Boolean) {
+        btns.forEach { btn ->
+            btn.view.alpha = if (visible) 1f else 0f
+            val f = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            btn.lp.flags = if (visible) btn.lp.flags and f.inv() else btn.lp.flags or f
+            runCatching { wm.updateViewLayout(btn.view, btn.lp) }
+        }
+    }
+
+    // ── MOD MENU ─────────────────────────────────────────────────────────
+
+    private fun showModMenu() {
+        if (modMenuView != null) return
+        setBtnsVisible(true)
+
+        // Se não tem botões ainda, cria layout padrão
+        if (btns.isEmpty()) {
+            val layout = store.load(activePkg ?: return) ?: defaultLayout(service)
+            show(layout, invisible = false)
         }
 
+        val menuW = (280 * d).toInt()
+        val root = FrameLayout(service)
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            menuW, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = px
-            y = py
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = (24*d).toInt(); y = (60*d).toInt() }
+
+        val card = LinearLayout(service).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#EE000000"))
+                setStroke((2*d).toInt(), ORANGE)
+                cornerRadius = 16*d
+            }
+            setPadding((16*d).toInt(),(12*d).toInt(),(16*d).toInt(),(12*d).toInt())
         }
 
-        val btn = Btn(label, game, view, lp)
-        var downX = 0f
-        var downY = 0f
-        var startX = 0
-        var startY = 0
-        var moved = false
+        // Header
+        val header = LinearLayout(service).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(TextView(service).apply { text = "🎮"; textSize = 22f; setTextColor(ORANGE); setPadding(0,0,(8*d).toInt(),0) })
+        val titleCol = LinearLayout(service).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titleCol.addView(TextView(service).apply { text = "MOD MENU"; textSize = 16f; setTextColor(ORANGE); setTypeface(null, android.graphics.Typeface.BOLD) })
+        titleCol.addView(TextView(service).apply { text = "MAPEAMENTO DE BOTÕES"; textSize = 9f; setTextColor(Color.LTGRAY) })
+        header.addView(titleCol)
+        header.addView(TextView(service).apply { text = "✕"; textSize = 20f; setTextColor(Color.WHITE); setOnClickListener { hideModMenu() } })
+        card.addView(header)
+        card.addView(divider())
+
+        card.addView(menuItem("🎯", "MAPEAR BOTÕES", true) {
+            Toast.makeText(service, "Arraste os botões para a posição desejada e toque em SALVAR", Toast.LENGTH_LONG).show()
+        })
+        card.addView(divider())
+        card.addView(menuItem("💾", "SALVAR", false) { saveAndHide() })
+        card.addView(divider())
+        card.addView(menuItem("🗑️", "RESETAR LAYOUT", false) {
+            activePkg?.let {
+                store.delete(it)
+                btns.forEach { b -> runCatching { wm.removeView(b.view) } }
+                btns.clear()
+                isSaved = false
+                Toast.makeText(service, "Layout resetado", Toast.LENGTH_SHORT).show()
+            }
+            hideModMenu()
+        })
+        card.addView(divider())
+        card.addView(menuItem("❌", "FECHAR", false) { hideModMenu() })
+
+        card.addView(TextView(service).apply {
+            text = "Toque em 🎮 a qualquer momento para abrir"
+            textSize = 10f; setTextColor(Color.GRAY); gravity = Gravity.CENTER
+            setPadding(0,(8*d).toInt(),0,0)
+        })
+
+        // Arrastar menu
+        var dX2 = 0f; var dY2 = 0f
+        root.setOnTouchListener { _, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> { dX2 = e.rawX - lp.x; dY2 = e.rawY - lp.y; true }
+                MotionEvent.ACTION_MOVE -> {
+                    lp.x = (e.rawX - dX2).toInt(); lp.y = (e.rawY - dY2).toInt()
+                    runCatching { wm.updateViewLayout(root, lp) }; true
+                }
+                else -> false
+            }
+        }
+
+        root.addView(card)
+        wm.addView(root, lp)
+        modMenuView = root
+    }
+
+    private fun hideModMenu() {
+        modMenuView?.let { runCatching { wm.removeView(it) } }
+        modMenuView = null
+        if (isSaved) setBtnsVisible(false)
+    }
+
+    private fun saveAndHide() {
+        val pkg = activePkg ?: return
+        val layout = btns.map { ButtonPos(it.label, it.lp.x, it.lp.y) }
+        store.save(pkg, layout)
+        isSaved = true
+        hideModMenu()
+        Toast.makeText(service, "✅ Layout salvo! Botões ocultos durante o jogo.", Toast.LENGTH_SHORT).show()
+    }
+
+    // ── BOTÕES OVERLAY ───────────────────────────────────────────────────
+
+    private fun addBtn(label: String, px: Int, py: Int, invisible: Boolean) {
+        val isAnalog = label == "L3" || label == "R3"
+        val size = if (isAnalog) (90*d).toInt() else btnSize
+        val view = if (isAnalog) buildAnalog(label) else buildButton(label)
+
+        val lp = WindowManager.LayoutParams(
+            size, size,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = px; y = py }
+
+        val btn = Btn(label, view, lp)
+        var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var moved = false
 
         view.setOnTouchListener { _, e ->
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = e.rawX
-                    downY = e.rawY
-                    startX = lp.x
-                    startY = lp.y
-                    moved = false
-                    if (game) {
-                        // Se o dedo ficar parado por HOLD_MS, começa o toque contínuo.
-                        val r = Runnable { if (!moved) startHold(btn) }
-                        btn.pending = r
-                        main.postDelayed(r, HOLD_MS)
-                    }
-                    true
+                    downX = e.rawX; downY = e.rawY; startX = lp.x; startY = lp.y; moved = false
+                    val r = Runnable { if (!moved) startHold(btn) }
+                    btn.pending = r; main.postDelayed(r, HOLD_MS); true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = e.rawX - downX
-                    val dy = e.rawY - downY
+                    val dx = e.rawX - downX; val dy = e.rawY - downY
                     if (moved || abs(dx) > slop || abs(dy) > slop) {
-                        moved = true
-                        cancelPending(btn)
-                        if (btn.holding) stopHold(btn)   // arrastar cancela o segurar
-                        lp.x = startX + dx.toInt()
-                        lp.y = startY + dy.toInt()
+                        moved = true; btn.pending?.let { main.removeCallbacks(it) }
+                        if (btn.holding) stopHold(btn)
+                        lp.x = startX + dx.toInt(); lp.y = startY + dy.toInt()
                         runCatching { wm.updateViewLayout(view, lp) }
-                    }
-                    true
+                    }; true
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    cancelPending(btn)
-                    if (btn.holding) {
-                        stopHold(btn)
-                    } else if (!moved && e.action == MotionEvent.ACTION_UP) {
-                        onTap(btn)
-                    }
+                MotionEvent.ACTION_UP -> {
+                    btn.pending?.let { main.removeCallbacks(it) }
+                    if (btn.holding) stopHold(btn)
+                    else if (!moved) pressGame(btn)
                     true
                 }
                 else -> true
             }
         }
 
-        wm.addView(view, lp)
-        btns += btn
+        if (invisible) {
+            view.alpha = 0f
+            lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+
+        wm.addView(view, lp); btns += btn
     }
 
-    private fun cancelPending(btn: Btn) {
-        btn.pending?.let { main.removeCallbacks(it) }
-        btn.pending = null
+    private fun buildButton(label: String) = TextView(service).apply {
+        text = label; gravity = Gravity.CENTER; textSize = 12f; setTextColor(ORANGE)
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor("#CC000000"))
+            setStroke((2*d).toInt(), ORANGE)
+        }
+        minimumWidth = btnSize; minimumHeight = btnSize
     }
 
-    /** Toque rápido: um único segmento curto na posição do botão. */
+    private fun buildAnalog(label: String): FrameLayout {
+        val outer = FrameLayout(service)
+        outer.addView(View(service).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#CC000000")); setStroke((2*d).toInt(), ORANGE) }
+            layoutParams = FrameLayout.LayoutParams((90*d).toInt(),(90*d).toInt())
+        })
+        outer.addView(View(service).apply {
+            val ds = (20*d).toInt()
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ORANGE) }
+            layoutParams = FrameLayout.LayoutParams(ds,ds,Gravity.CENTER)
+        })
+        outer.addView(TextView(service).apply {
+            text = label; textSize = 10f; setTextColor(ORANGE)
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+        })
+        return outer
+    }
+
+    private fun divider() = View(service).apply {
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,1).apply { topMargin=(6*d).toInt(); bottomMargin=(6*d).toInt() }
+        setBackgroundColor(Color.parseColor("#33FF8C00"))
+    }
+
+    private fun menuItem(icon: String, text: String, highlighted: Boolean, onClick: () -> Unit): LinearLayout {
+        val row = LinearLayout(service).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding((8*d).toInt(),(10*d).toInt(),(8*d).toInt(),(10*d).toInt())
+            if (highlighted) background = GradientDrawable().apply { setColor(ORANGE); cornerRadius = 8*d }
+            setOnClickListener { onClick() }
+        }
+        row.addView(TextView(service).apply { this.text = icon; textSize = 16f; setTextColor(if (highlighted) Color.BLACK else Color.WHITE); setPadding(0,0,(12*d).toInt(),0) })
+        row.addView(TextView(service).apply {
+            this.text = text; textSize = 13f; setTextColor(if (highlighted) Color.BLACK else Color.WHITE)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f)
+        })
+        row.addView(TextView(service).apply { this.text = "›"; textSize = 18f; setTextColor(if (highlighted) Color.BLACK else Color.GRAY) })
+        return row
+    }
+
+    // ── TOQUE / HOLD ──────────────────────────────────────────────────────
+
     private fun pressGame(btn: Btn) {
         setTouchable(btn, false)
         main.postDelayed({
-            val cx = btn.lp.x + size / 2f
-            val cy = btn.lp.y + size / 2f
+            val cx = btn.lp.x + btnSize/2f; val cy = btn.lp.y + btnSize/2f
             service.sendSegment(null, cx, cy, false) { setTouchable(btn, true) }
-        }, PRESS_DELAY_MS)
+        }, 40L)
     }
 
-    /** Começa o toque contínuo enquanto o dedo estiver pressionado. */
     private fun startHold(btn: Btn) {
-        btn.holding = true
-        btn.lastWasFinal = false
-        btn.lastStroke = null
-        // Deixa o botão "transparente" ao toque para o gesto cair no jogo.
+        btn.holding = true; btn.lastWasFinal = false; btn.lastStroke = null
         setTouchable(btn, false)
-        main.postDelayed({ holdStep(btn) }, PRESS_DELAY_MS)
-        // Segurança: encerra se o evento de soltar nunca chegar.
-        main.postDelayed({ if (btn.holding) stopHold(btn) }, MAX_HOLD_MS)
+        main.postDelayed({ holdStep(btn) }, 40L)
+        main.postDelayed({ if (btn.holding) stopHold(btn) }, 15_000L)
     }
 
-    private fun stopHold(btn: Btn) {
-        btn.holding = false
-        holdStep(btn)
-    }
+    private fun stopHold(btn: Btn) { btn.holding = false; holdStep(btn) }
 
-    /**
-     * Envia o próximo segmento do gesto contínuo. Um segmento só é enviado
-     * depois que o anterior terminar, e o último (com willContinue = false)
-     * é enviado quando o dedo solta.
-     */
     private fun holdStep(btn: Btn) {
         if (btn.inFlight || btn.lastWasFinal) return
-        val last = !btn.holding
-        btn.inFlight = true
-        btn.lastWasFinal = last
-        val cx = btn.lp.x + size / 2f
-        val cy = btn.lp.y + size / 2f
+        val last = !btn.holding; btn.inFlight = true; btn.lastWasFinal = last
+        val cx = btn.lp.x + btnSize/2f; val cy = btn.lp.y + btnSize/2f
         try {
             btn.lastStroke = service.sendSegment(btn.lastStroke, cx, cy, !last) {
                 btn.inFlight = false
                 if (btn.lastWasFinal) setTouchable(btn, true) else holdStep(btn)
             }
-        } catch (e: Exception) {
-            btn.inFlight = false
-            btn.lastWasFinal = true
-            setTouchable(btn, true)
-        }
+        } catch (e: Exception) { btn.inFlight = false; btn.lastWasFinal = true; setTouchable(btn, true) }
     }
 
     private fun setTouchable(btn: Btn, on: Boolean) {
-        val notTouchable = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        btn.lp.flags = if (on) btn.lp.flags and notTouchable.inv() else btn.lp.flags or notTouchable
+        val f = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        btn.lp.flags = if (on) btn.lp.flags and f.inv() else btn.lp.flags or f
         runCatching { wm.updateViewLayout(btn.view, btn.lp) }
     }
 
-    private fun save() {
-        val pkg = activePkg ?: return
-        val layout = btns.filter { it.game }.map { ButtonPos(it.label, it.lp.x, it.lp.y) }
-        store.save(pkg, layout)
-        Toast.makeText(service, R.string.saved, Toast.LENGTH_SHORT).show()
-    }
-
     companion object {
-        private const val SAVE_LABEL = "💾"
-        private const val HOLD_MS = 150L          // tempo para considerar "segurar"
-        private const val PRESS_DELAY_MS = 40L    // folga para a janela ficar não-tocável
-        private const val MAX_HOLD_MS = 15_000L   // limite de segurança
         private val ORANGE = Color.rgb(255, 140, 0)
-        private val BLACK = Color.BLACK
+        private const val HOLD_MS = 150L
     }
 }
