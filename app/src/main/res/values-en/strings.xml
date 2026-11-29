@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GamePad Mapper</string>
-    <string name="a11y_description">Shows buttons over the game and taps the saved positions.</string>
-    <string name="status_on">✅ Service active</string>
-    <string name="status_off">⚠️ Service inactive — enable below</string>
+    <string name="app_name">NS GamePad</string>
+    <string name="a11y_description">Shows buttons over the game and taps saved positions.</string>
+    <string name="status_on">● CONNECTED</string>
+    <string name="status_off">● WAITING FOR CONNECTION...</string>
     <string name="enable_accessibility">Enable accessibility service</string>
-    <string name="create_hint">Game package name (e.g. com.example.game)</string>
-    <string name="create_profile">Create profile with default layout</string>
+    <string name="create_hint">Game package name</string>
+    <string name="create_profile">Create profile</string>
     <string name="profiles_title">Saved profiles</string>
     <string name="delete">Delete</string>
     <string name="saved">Layout saved!</string>
