@@ -23,6 +23,14 @@ class MainActivity : Activity() {
     private lateinit var controllerStatus: TextView
     private lateinit var gameList: LinearLayout
 
+    // Instaladores reconhecidos como lojas
+    private val STORE_INSTALLERS = setOf(
+        "com.android.vending",        // Google Play Store
+        "com.sec.android.app.samsungapps", // Galaxy Store
+        "com.samsung.android.galaxyapps",  // Galaxy Store (alternativo)
+        "com.google.android.packageinstaller"
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -78,12 +86,29 @@ class MainActivity : Activity() {
             store.packages().sumOf { store.load(it)?.size ?: 0 }.toString()
     }
 
+    private fun installedFromStore(pkg: String): Boolean {
+        return try {
+            // API 30+ usa getInstallSourceInfo
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                val info = packageManager.getInstallSourceInfo(pkg)
+                val installer = info.installingPackageName ?: return false
+                STORE_INSTALLERS.any { installer.startsWith(it) }
+            } else {
+                @Suppress("DEPRECATION")
+                val installer = packageManager.getInstallerPackageName(pkg) ?: return false
+                STORE_INSTALLERS.any { installer.startsWith(it) }
+            }
+        } catch (e: Exception) { false }
+    }
+
     private fun loadGames() {
         val pm = packageManager
-        // SEM FILTRO — lista absolutamente todos os apps que têm ícone no launcher
         val intent = Intent(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
         val apps = pm.queryIntentActivities(intent, 0)
-            .filter { it.activityInfo.packageName != packageName }
+            .filter { info ->
+                val pkg = info.activityInfo.packageName
+                pkg != packageName && installedFromStore(pkg)
+            }
             .sortedBy { it.loadLabel(pm).toString().lowercase() }
 
         gameList.removeAllViews()
@@ -91,9 +116,8 @@ class MainActivity : Activity() {
 
         if (apps.isEmpty()) {
             gameList.addView(TextView(this).apply {
-                text = "Nenhum app encontrado"
-                textSize = 14f
-                setTextColor(getColor(R.color.gray))
+                text = "Nenhum jogo da Play Store ou Galaxy Store encontrado"
+                textSize = 14f; setTextColor(getColor(R.color.gray))
                 setPadding(0, 32, 0, 0)
             })
             return
@@ -120,12 +144,10 @@ class MainActivity : Activity() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
             col.addView(TextView(this).apply {
-                text = label; textSize = 15f
-                setTextColor(getColor(R.color.white))
+                text = label; textSize = 15f; setTextColor(getColor(R.color.white))
             })
             col.addView(TextView(this).apply {
-                text = pkg; textSize = 10f
-                setTextColor(getColor(R.color.gray))
+                text = pkg; textSize = 10f; setTextColor(getColor(R.color.gray))
             })
 
             val btnRow = LinearLayout(this).apply {
@@ -135,24 +157,18 @@ class MainActivity : Activity() {
             }
 
             btnRow.addView(TextView(this).apply {
-                text = "▶ ABRIR"
-                textSize = 12f
-                setTextColor(getColor(R.color.white))
+                text = "▶ ABRIR"; textSize = 12f; setTextColor(getColor(R.color.white))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(getColor(R.color.card))
-                    cornerRadius = 8*d
+                    setColor(getColor(R.color.card)); cornerRadius = 8*d
                     setStroke((1*d).toInt(), getColor(R.color.orange))
                 }
                 setPadding((14*d).toInt(),(6*d).toInt(),(14*d).toInt(),(6*d).toInt())
-                setOnClickListener {
-                    pm.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
-                }
+                setOnClickListener { pm.getLaunchIntentForPackage(pkg)?.let { startActivity(it) } }
             })
 
-            val mapBtn = TextView(this).apply {
+            btnRow.addView(TextView(this).apply {
                 text = if (store.load(pkg) != null) "✔ MAPEADO" else "MAPEAR"
-                textSize = 12f
-                setTextColor(getColor(R.color.orange))
+                textSize = 12f; setTextColor(getColor(R.color.orange))
                 setPadding((16*d).toInt(),(6*d).toInt(),0,(6*d).toInt())
                 setOnClickListener {
                     if (store.load(pkg) == null) {
@@ -160,11 +176,10 @@ class MainActivity : Activity() {
                         text = "✔ MAPEADO"
                     }
                 }
-            }
-            btnRow.addView(mapBtn)
+            })
+
             col.addView(btnRow)
             row.addView(icon); row.addView(col)
-
             gameList.addView(row)
             gameList.addView(View(this).apply {
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
