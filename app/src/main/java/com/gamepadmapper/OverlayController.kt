@@ -12,6 +12,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.abs
@@ -43,33 +44,31 @@ class OverlayController(private val service: MapperAccessibilityService) {
     private var fabLp: WindowManager.LayoutParams? = null
     private var activePkg: String? = null
     private var isSaved = false
-    private var mappingMode = false
 
-    // ── FAB (botão flutuante laranja) ────────────────────────────────────
+    // Lista de botões disponíveis pra adicionar
+    private val ALL_BUTTONS = listOf(
+        "L3", "R3",
+        "▲", "▼", "◄", "►",
+        "△", "□", "○", "✕",
+        "L1", "L2", "R1", "R2",
+        "SELECT", "START"
+    )
+
+    // ── FAB ──────────────────────────────────────────────────────────────
 
     private fun showFab() {
         if (fabView != null) return
         val size = (56 * d).toInt()
         val fab = TextView(service).apply {
-            text = "🎮"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(ORANGE)
-            }
+            text = "🎮"; textSize = 22f; gravity = Gravity.CENTER
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ORANGE) }
         }
         val lp = WindowManager.LayoutParams(
             size, size,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = (16 * d).toInt()
-            y = (120 * d).toInt()
-        }
+        ).apply { gravity = Gravity.TOP or Gravity.END; x = (16*d).toInt(); y = (120*d).toInt() }
 
         var dX = 0f; var dY = 0f; var moved = false
         fab.setOnTouchListener { _, e ->
@@ -80,26 +79,19 @@ class OverlayController(private val service: MapperAccessibilityService) {
                     if (moved || abs(nx - lp.x) > slop || abs(ny - lp.y) > slop) {
                         moved = true; lp.x = nx; lp.y = ny
                         runCatching { wm.updateViewLayout(fab, lp) }
-                    }
-                    true
+                    }; true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) {
-                        if (modMenuView != null) hideModMenu() else showModMenu()
-                    }
-                    true
+                    if (!moved) { if (modMenuView != null) hideModMenu() else showModMenu() }; true
                 }
                 else -> false
             }
         }
-
-        wm.addView(fab, lp)
-        fabView = fab; fabLp = lp
+        wm.addView(fab, lp); fabView = fab; fabLp = lp
     }
 
     private fun hideFab() {
-        fabView?.let { runCatching { wm.removeView(it) } }
-        fabView = null; fabLp = null
+        fabView?.let { runCatching { wm.removeView(it) } }; fabView = null; fabLp = null
     }
 
     // ── LIFECYCLE ────────────────────────────────────────────────────────
@@ -111,15 +103,10 @@ class OverlayController(private val service: MapperAccessibilityService) {
         btns.forEach { it.pending?.let { r -> main.removeCallbacks(r) }; runCatching { wm.removeView(it.view) } }
         btns.clear()
         isSaved = false
-
-        // Mostra FAB em qualquer app
         showFab()
-
+        // Se já tem perfil salvo, carrega os botões invisíveis
         val saved = store.load(pkg)
-        if (saved != null) {
-            isSaved = true
-            show(saved, invisible = true)
-        }
+        if (saved != null) { isSaved = true; show(saved, invisible = true) }
     }
 
     fun onStartPressed() {
@@ -134,8 +121,7 @@ class OverlayController(private val service: MapperAccessibilityService) {
     }
 
     private fun show(layout: List<ButtonPos>, invisible: Boolean = false) {
-        btns.forEach { runCatching { wm.removeView(it.view) } }
-        btns.clear()
+        btns.forEach { runCatching { wm.removeView(it.view) } }; btns.clear()
         layout.forEach { bp -> addBtn(bp.label, bp.x, bp.y, invisible) }
     }
 
@@ -150,34 +136,25 @@ class OverlayController(private val service: MapperAccessibilityService) {
 
     // ── MOD MENU ─────────────────────────────────────────────────────────
 
-    private fun showModMenu() {
+    fun showModMenu() {
         if (modMenuView != null) return
         setBtnsVisible(true)
 
-        // Se não tem botões ainda, cria layout padrão
-        if (btns.isEmpty()) {
-            val layout = store.load(activePkg ?: return) ?: defaultLayout(service)
-            show(layout, invisible = false)
-        }
-
-        val menuW = (280 * d).toInt()
+        val menuW = (300 * d).toInt()
         val root = FrameLayout(service)
         val lp = WindowManager.LayoutParams(
             menuW, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.START; x = (24*d).toInt(); y = (60*d).toInt() }
 
         val card = LinearLayout(service).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#EE000000"))
-                setStroke((2*d).toInt(), ORANGE)
-                cornerRadius = 16*d
+                setColor(Color.parseColor("#EE000000")); setStroke((2*d).toInt(), ORANGE); cornerRadius = 16*d
             }
-            setPadding((16*d).toInt(),(12*d).toInt(),(16*d).toInt(),(12*d).toInt())
+            setPadding((16*d).toInt(),(12*d).toInt(),(16*d).toInt(),(16*d).toInt())
         }
 
         // Header
@@ -188,36 +165,35 @@ class OverlayController(private val service: MapperAccessibilityService) {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         titleCol.addView(TextView(service).apply { text = "MOD MENU"; textSize = 16f; setTextColor(ORANGE); setTypeface(null, android.graphics.Typeface.BOLD) })
-        titleCol.addView(TextView(service).apply { text = "MAPEAMENTO DE BOTÕES"; textSize = 9f; setTextColor(Color.LTGRAY) })
+        titleCol.addView(TextView(service).apply { text = "NS GAMEPAD"; textSize = 9f; setTextColor(Color.LTGRAY) })
         header.addView(titleCol)
         header.addView(TextView(service).apply { text = "✕"; textSize = 20f; setTextColor(Color.WHITE); setOnClickListener { hideModMenu() } })
         card.addView(header)
         card.addView(divider())
 
-        card.addView(menuItem("🎯", "MAPEAR BOTÕES", true) {
-            Toast.makeText(service, "Arraste os botões para a posição desejada e toque em SALVAR", Toast.LENGTH_LONG).show()
+        // Seção: Adicionar botão
+        card.addView(TextView(service).apply {
+            text = "ADICIONAR BOTÃO"; textSize = 11f; setTextColor(ORANGE)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0,(8*d).toInt(),0,(8*d).toInt())
         })
+
+        // Grid de botões disponíveis
+        val grid = buildButtonGrid()
+        card.addView(grid)
         card.addView(divider())
-        card.addView(menuItem("💾", "SALVAR", false) { saveAndHide() })
+
+        // Botão SALVAR
+        card.addView(menuItem("💾", "SALVAR LAYOUT") { saveAndHide() })
         card.addView(divider())
-        card.addView(menuItem("🗑️", "RESETAR LAYOUT", false) {
-            activePkg?.let {
-                store.delete(it)
-                btns.forEach { b -> runCatching { wm.removeView(b.view) } }
-                btns.clear()
-                isSaved = false
-                Toast.makeText(service, "Layout resetado", Toast.LENGTH_SHORT).show()
-            }
+        card.addView(menuItem("🗑️", "RESETAR") {
+            activePkg?.let { store.delete(it) }
+            btns.forEach { runCatching { wm.removeView(it.view) } }; btns.clear(); isSaved = false
+            Toast.makeText(service, "Layout resetado", Toast.LENGTH_SHORT).show()
             hideModMenu()
         })
         card.addView(divider())
-        card.addView(menuItem("❌", "FECHAR", false) { hideModMenu() })
-
-        card.addView(TextView(service).apply {
-            text = "Toque em 🎮 a qualquer momento para abrir"
-            textSize = 10f; setTextColor(Color.GRAY); gravity = Gravity.CENTER
-            setPadding(0,(8*d).toInt(),0,0)
-        })
+        card.addView(menuItem("❌", "FECHAR") { hideModMenu() })
 
         // Arrastar menu
         var dX2 = 0f; var dY2 = 0f
@@ -232,27 +208,75 @@ class OverlayController(private val service: MapperAccessibilityService) {
             }
         }
 
-        root.addView(card)
-        wm.addView(root, lp)
-        modMenuView = root
+        root.addView(card); wm.addView(root, lp); modMenuView = root
+    }
+
+    private fun buildButtonGrid(): LinearLayout {
+        val container = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
+        val buttonsPerRow = 4
+        val available = ALL_BUTTONS.filter { label -> btns.none { it.label == label } }
+
+        if (available.isEmpty()) {
+            container.addView(TextView(service).apply {
+                text = "Todos os botões já adicionados"; textSize = 12f
+                setTextColor(Color.GRAY); gravity = Gravity.CENTER
+                setPadding(0,(8*d).toInt(),0,(8*d).toInt())
+            })
+            return container
+        }
+
+        available.chunked(buttonsPerRow).forEach { rowLabels ->
+            val row = LinearLayout(service).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0,(4*d).toInt(),0,(4*d).toInt())
+            }
+            rowLabels.forEach { label ->
+                val btn = TextView(service).apply {
+                    text = label; gravity = Gravity.CENTER; textSize = 13f
+                    setTextColor(ORANGE)
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.parseColor("#22FF8C00"))
+                        setStroke((1*d).toInt(), ORANGE)
+                        cornerRadius = 8*d
+                    }
+                    val s = (52*d).toInt()
+                    layoutParams = LinearLayout.LayoutParams(s, s).apply { marginEnd = (8*d).toInt() }
+                    setOnClickListener {
+                        addBtnAtCenter(label)
+                        // Fecha e reabre o menu pra atualizar a lista
+                        hideModMenu(); showModMenu()
+                        Toast.makeText(service, "$label adicionado! Arraste para posicionar.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                row.addView(btn)
+            }
+            container.addView(row)
+        }
+        return container
     }
 
     private fun hideModMenu() {
-        modMenuView?.let { runCatching { wm.removeView(it) } }
-        modMenuView = null
+        modMenuView?.let { runCatching { wm.removeView(it) } }; modMenuView = null
         if (isSaved) setBtnsVisible(false)
     }
 
     private fun saveAndHide() {
         val pkg = activePkg ?: return
         val layout = btns.map { ButtonPos(it.label, it.lp.x, it.lp.y) }
-        store.save(pkg, layout)
-        isSaved = true
+        store.save(pkg, layout); isSaved = true
         hideModMenu()
         Toast.makeText(service, "✅ Layout salvo! Botões ocultos durante o jogo.", Toast.LENGTH_SHORT).show()
     }
 
     // ── BOTÕES OVERLAY ───────────────────────────────────────────────────
+
+    private fun addBtnAtCenter(label: String) {
+        val dm = service.resources.displayMetrics
+        val cx = dm.widthPixels / 2
+        val cy = dm.heightPixels / 2
+        addBtn(label, cx, cy, false)
+    }
 
     private fun addBtn(label: String, px: Int, py: Int, invisible: Boolean) {
         val isAnalog = label == "L3" || label == "R3"
@@ -287,8 +311,7 @@ class OverlayController(private val service: MapperAccessibilityService) {
                 }
                 MotionEvent.ACTION_UP -> {
                     btn.pending?.let { main.removeCallbacks(it) }
-                    if (btn.holding) stopHold(btn)
-                    else if (!moved) pressGame(btn)
+                    if (btn.holding) stopHold(btn) else if (!moved) pressGame(btn)
                     true
                 }
                 else -> true
@@ -326,7 +349,7 @@ class OverlayController(private val service: MapperAccessibilityService) {
         })
         outer.addView(TextView(service).apply {
             text = label; textSize = 10f; setTextColor(ORANGE)
-            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.TOP or Gravity.CENTER_HORIZONTAL)
         })
         return outer
     }
@@ -336,20 +359,19 @@ class OverlayController(private val service: MapperAccessibilityService) {
         setBackgroundColor(Color.parseColor("#33FF8C00"))
     }
 
-    private fun menuItem(icon: String, text: String, highlighted: Boolean, onClick: () -> Unit): LinearLayout {
+    private fun menuItem(icon: String, text: String, onClick: () -> Unit): LinearLayout {
         val row = LinearLayout(service).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding((8*d).toInt(),(10*d).toInt(),(8*d).toInt(),(10*d).toInt())
-            if (highlighted) background = GradientDrawable().apply { setColor(ORANGE); cornerRadius = 8*d }
             setOnClickListener { onClick() }
         }
-        row.addView(TextView(service).apply { this.text = icon; textSize = 16f; setTextColor(if (highlighted) Color.BLACK else Color.WHITE); setPadding(0,0,(12*d).toInt(),0) })
+        row.addView(TextView(service).apply { this.text = icon; textSize = 16f; setTextColor(Color.WHITE); setPadding(0,0,(12*d).toInt(),0) })
         row.addView(TextView(service).apply {
-            this.text = text; textSize = 13f; setTextColor(if (highlighted) Color.BLACK else Color.WHITE)
+            this.text = text; textSize = 13f; setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f)
         })
-        row.addView(TextView(service).apply { this.text = "›"; textSize = 18f; setTextColor(if (highlighted) Color.BLACK else Color.GRAY) })
+        row.addView(TextView(service).apply { this.text = "›"; textSize = 18f; setTextColor(Color.GRAY) })
         return row
     }
 
