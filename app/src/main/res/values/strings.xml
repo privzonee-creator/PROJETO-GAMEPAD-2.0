@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GamePad Mapper</string>
+    <string name="a11y_description">Mostra botões sobre o jogo e toca nas posições salvas.</string>
+    <string name="status_on">✅ Serviço ativo</string>
+    <string name="status_off">⚠️ Serviço inativo — ative abaixo</string>
+    <string name="enable_accessibility">Ativar serviço de acessibilidade</string>
+    <string name="create_hint">Nome do pacote do jogo (ex: com.exemplo.jogo)</string>
+    <string name="create_profile">Criar perfil com layout padrão</string>
+    <string name="profiles_title">Perfis salvos</string>
+    <string name="delete">Apagar</string>
+    <string name="saved">Layout salvo!</string>
+</resources>
