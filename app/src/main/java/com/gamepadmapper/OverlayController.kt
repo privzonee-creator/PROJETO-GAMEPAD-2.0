@@ -42,9 +42,12 @@ class OverlayController(private val service: MapperAccessibilityService) {
     private val slop = 8 * d
     private val overlayFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+    private val launchers: Set<String> = findLaunchers()
 
     private val btns = mutableListOf<Btn>()
     private var fabView: View? = null
+    private var fabLp: WindowManager.LayoutParams? = null
+    private var fabOn = false
     private var menuRoot: View? = null
     private var menuCard: LinearLayout? = null
     private var menuLp: WindowManager.LayoutParams? = null
@@ -54,19 +57,35 @@ class OverlayController(private val service: MapperAccessibilityService) {
     private var isSaved = false
     private var captureMode = false
 
+    // Troca de app é "debounced": eventos em rajada (splash, launcher, etc.)
+    // contam como uma única troca, sem recriar nada na tela.
+    private var pendingPkg: String? = null
+    private val applyRunnable = Runnable { pendingPkg?.let { applyForeground(it) } }
+
+    init {
+        createFab()
+    }
+
     // ── EVENTOS DE JANELA ────────────────────────────────────────────
 
     fun onForegroundChanged(pkg: String) {
-        // Puxar a barra de status / notificações não fecha o painel
         if (pkg == SYSTEM_UI) return
-        if (pkg == service.packageName || isLauncher(pkg)) {
-            clearAll()
+        pendingPkg = pkg
+        main.removeCallbacks(applyRunnable)
+        main.postDelayed(applyRunnable, DEBOUNCE_MS)
+    }
+
+    private fun applyForeground(pkg: String) {
+        val inGame = pkg != service.packageName && pkg !in launchers
+        if (!inGame) {
+            closeGame()
+            setFabOn(false)
             return
         }
-        if (pkg == activePkg) return
-        clearAll()
+        setFabOn(true)
+        if (pkg == activePkg) return          // mesmo app: nada muda
+        closeGame()
         activePkg = pkg
-        showFab()
         store.load(pkg)?.let { saved ->
             isSaved = true
             show(saved, invisible = true)
@@ -74,7 +93,23 @@ class OverlayController(private val service: MapperAccessibilityService) {
     }
 
     fun hide() {
-        clearAll()
+        main.removeCallbacks(applyRunnable)
+        closeGame()
+        fabView?.let { runCatching { wm.removeView(it) } }
+        fabView = null
+        fabLp = null
+    }
+
+    // Remove botões e painel do jogo atual, mantendo o botão flutuante
+    private fun closeGame() {
+        hideModMenu()
+        btns.forEach { b ->
+            b.pending?.let { main.removeCallbacks(it) }
+            runCatching { wm.removeView(b.view) }
+        }
+        btns.clear()
+        isSaved = false
+        activePkg = null
     }
 
     // ── TECLAS DO CONTROLE ───────────────────────────────────────────
@@ -85,29 +120,25 @@ class OverlayController(private val service: MapperAccessibilityService) {
         val up = e.action == KeyEvent.ACTION_UP
         if (!down && !up) return false
 
-        // START abre/fecha o painel
         if (e.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
             if (down && e.repeatCount == 0) toggleMenu()
             return true
         }
 
-        // Modo captura: o próximo botão apertado vira um botão do overlay
         if (captureMode) {
             if (down && e.repeatCount == 0) addFromCapture(e.keyCode)
             return true
         }
 
-        // Botão mapeado: segurar = toque contínuo no lugar do botão
         val btn = btns.firstOrNull { it.keyCode != 0 && it.keyCode == e.keyCode } ?: return false
         if (down && e.repeatCount == 0 && !btn.holding) startHold(btn)
         if (up && btn.holding) stopHold(btn)
         return true
     }
 
-    // ── BOTÃO FLUTUANTE ──────────────────────────────────────────────
+    // ── BOTÃO FLUTUANTE (criado uma vez, só mostra/esconde) ──────────
 
-    private fun showFab() {
-        if (fabView != null) return
+    private fun createFab() {
         val size = (56 * d).toInt()
         val fab = TextView(service).apply {
             text = "🎮"
@@ -121,7 +152,7 @@ class OverlayController(private val service: MapperAccessibilityService) {
         val lp = WindowManager.LayoutParams(
             size, size,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            overlayFlags,
+            overlayFlags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.END
@@ -129,6 +160,7 @@ class OverlayController(private val service: MapperAccessibilityService) {
             y = (120 * d).toInt()
         }
 
+        fab.alpha = 0f
         var dX = 0f
         var dY = 0f
         var moved = false
@@ -157,12 +189,26 @@ class OverlayController(private val service: MapperAccessibilityService) {
         }
         wm.addView(fab, lp)
         fabView = fab
+        fabLp = lp
+        fabOn = false
     }
 
-    private fun isLauncher(pkg: String): Boolean {
+    private fun setFabOn(on: Boolean) {
+        if (fabOn == on) return
+        fabOn = on
+        val fab = fabView ?: return
+        val lp = fabLp ?: return
+        fab.alpha = if (on) 1f else 0f
+        val f = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        lp.flags = if (on) lp.flags and f.inv() else lp.flags or f
+        runCatching { wm.updateViewLayout(fab, lp) }
+    }
+
+    private fun findLaunchers(): Set<String> {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         return service.packageManager.queryIntentActivities(home, 0)
-            .any { it.activityInfo.packageName == pkg }
+            .map { it.activityInfo.packageName }
+            .toSet()
     }
 
     // ── PAINEL (MOD MENU) ────────────────────────────────────────────
@@ -209,7 +255,6 @@ class OverlayController(private val service: MapperAccessibilityService) {
         val card = menuCard ?: return
         card.removeAllViews()
 
-        // Cabeçalho (arrastável)
         val header = LinearLayout(service).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -241,7 +286,6 @@ class OverlayController(private val service: MapperAccessibilityService) {
         card.addView(header)
         card.addView(divider())
 
-        // Seleção de botão
         if (captureMode) {
             card.addView(tv("APERTE UM BOTÃO NO CONTROLE", 13f, ORANGE, bold = true))
             card.addView(tv("O botão apertado vira um botão no jogo. START não pode ser usado.", 10f, Color.GRAY))
@@ -257,13 +301,11 @@ class OverlayController(private val service: MapperAccessibilityService) {
         }
         card.addView(divider())
 
-        // Lista de botões do jogo
         card.addView(tv("BOTÕES (${btns.size})", 11f, ORANGE, bold = true))
         if (btns.isEmpty()) card.addView(tv("Nenhum botão ainda", 12f, Color.GRAY))
         btns.toList().forEach { card.addView(buttonRow(it)) }
         card.addView(divider())
 
-        // Ações
         card.addView(item("💾", "SALVAR E OCULTAR", false) { saveAndHide() })
         card.addView(item("🗑️", "RESETAR", false) { resetLayout() })
         card.addView(item("❌", "FECHAR", false) { hideModMenu() })
@@ -402,19 +444,6 @@ class OverlayController(private val service: MapperAccessibilityService) {
             btn.lp.flags = if (visible) btn.lp.flags and f.inv() else btn.lp.flags or f
             runCatching { wm.updateViewLayout(btn.view, btn.lp) }
         }
-    }
-
-    private fun clearAll() {
-        hideModMenu()
-        fabView?.let { runCatching { wm.removeView(it) } }
-        fabView = null
-        btns.forEach { b ->
-            b.pending?.let { main.removeCallbacks(it) }
-            runCatching { wm.removeView(b.view) }
-        }
-        btns.clear()
-        isSaved = false
-        activePkg = null
     }
 
     private fun addBtn(label: String, px: Int, py: Int, invisible: Boolean, keyCode: Int) {
@@ -613,6 +642,7 @@ class OverlayController(private val service: MapperAccessibilityService) {
     companion object {
         private val ORANGE = Color.rgb(255, 140, 0)
         private const val SYSTEM_UI = "com.android.systemui"
+        private const val DEBOUNCE_MS = 400L
         private const val HOLD_MS = 150L
         private const val PRESS_DELAY_MS = 40L
         private const val MAX_HOLD_MS = 15_000L
