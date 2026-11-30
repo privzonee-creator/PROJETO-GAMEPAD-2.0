@@ -17,33 +17,8 @@ class MapperAccessibilityService : AccessibilityService() {
         overlay = OverlayController(this)
     }
 
-    override fun onKeyEvent(event: KeyEvent): Boolean {
-        if (event.action != KeyEvent.ACTION_DOWN) return false
-        return when (event.keyCode) {
-            // START / OPTIONS abre o mod menu
-            KeyEvent.KEYCODE_BUTTON_START,
-            KeyEvent.KEYCODE_MENU -> {
-                overlay.onStartPressed(); true
-            }
-            // Qualquer outro botão do gamepad tenta disparar o botão mapeado
-            KeyEvent.KEYCODE_BUTTON_A,
-            KeyEvent.KEYCODE_BUTTON_B,
-            KeyEvent.KEYCODE_BUTTON_X,
-            KeyEvent.KEYCODE_BUTTON_Y,
-            KeyEvent.KEYCODE_BUTTON_L1,
-            KeyEvent.KEYCODE_BUTTON_R1,
-            KeyEvent.KEYCODE_BUTTON_L2,
-            KeyEvent.KEYCODE_BUTTON_R2,
-            KeyEvent.KEYCODE_BUTTON_SELECT,
-            KeyEvent.KEYCODE_DPAD_UP,
-            KeyEvent.KEYCODE_DPAD_DOWN,
-            KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT,
-            KeyEvent.KEYCODE_BUTTON_THUMBL,
-            KeyEvent.KEYCODE_BUTTON_THUMBR -> false // deixa o jogo receber normalmente
-            else -> false
-        }
-    }
+    override fun onKeyEvent(event: KeyEvent): Boolean =
+        if (::overlay.isInitialized) overlay.onKey(event) else false
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
@@ -62,18 +37,24 @@ class MapperAccessibilityService : AccessibilityService() {
 
     fun sendSegment(
         prev: GestureDescription.StrokeDescription?,
-        x: Float, y: Float, willContinue: Boolean,
+        x: Float,
+        y: Float,
+        willContinue: Boolean,
         onDone: () -> Unit
     ): GestureDescription.StrokeDescription {
-        val path = Path().apply { moveTo(x, y); lineTo(x+1f, y+1f) }
-        val stroke = if (prev == null)
+        val path = Path().apply {
+            moveTo(x, y)
+            lineTo(x + 1f, y + 1f)
+        }
+        val stroke = if (prev == null) {
             GestureDescription.StrokeDescription(path, 0L, SEGMENT_MS, willContinue)
-        else
+        } else {
             prev.continueStroke(path, 0L, SEGMENT_MS, willContinue)
+        }
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
         dispatchGesture(gesture, object : GestureResultCallback() {
-            override fun onCompleted(g: GestureDescription?) = onDone()
-            override fun onCancelled(g: GestureDescription?) = onDone()
+            override fun onCompleted(gestureDescription: GestureDescription?) = onDone()
+            override fun onCancelled(gestureDescription: GestureDescription?) = onDone()
         }, null)
         return stroke
     }
